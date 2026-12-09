@@ -1,0 +1,12 @@
+/osclean
+*.test
+.DS_Store
+.build/
+.swiftpm/
+desktop/.build/
+desktop/.swiftpm/
+desktop/build/
+*.dmg
+
+# 本地代码审查记录（含本机路径，不随仓库分发）
+CODE-REVIEW.md
