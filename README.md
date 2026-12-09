@@ -1,5 +1,7 @@
 # osclean
 
+![Osclean 桌面版：扫描结果与清理界面](docs/screenshots/desktop.png)
+
 macOS 磁盘空间优化工具。一个零依赖的单文件 Go 命令行程序，外加一个原生 SwiftUI 桌面版；两者共用同一套清理引擎与安全模型。
 
 它专注的不是「再做一个 Cleaner」，而是那些**在「系统设置 → 储存空间」里几乎看不见、却常年吃掉好几个 GB** 的目录：统一日志、应用缓存、Xcode 衍生数据、微信 / 飞书的 Group Containers、Time Machine 本地快照……
