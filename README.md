@@ -10,6 +10,7 @@ macOS 磁盘空间优化工具。一个零依赖的单文件 Go 命令行程序�
 [![Go 1.22+](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](https://swift.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Download DMG](https://img.shields.io/badge/Download-DMG%20v0.1.0-007AFF?logo=apple&logoColor=white)](https://github.com/davidyang013/osclean/releases/latest/download/Osclean-0.1.0.dmg)
 
 ```text
 $ osclean
@@ -31,6 +32,7 @@ $ osclean
 
 ## 目录
 
+- [下载安装](#下载安装)
 - [它能做什么](#它能做什么)
 - [为什么单独做系统日志](#为什么单独做系统日志)
 - [安装](#安装)
@@ -47,6 +49,21 @@ $ osclean
 - [开发](#开发)
 - [常见问题](#常见问题)
 - [许可证](#许可证)
+
+## 下载安装
+
+**[下载 Osclean-0.1.0.dmg](https://github.com/davidyang013/osclean/releases/latest/download/Osclean-0.1.0.dmg)** · [查看所有版本](https://github.com/davidyang013/osclean/releases)
+
+> 当前包为 **Apple Silicon（arm64）**，要求 macOS 14+。Universal（Intel + Apple Silicon）版本正在构建，完成后会替换同一链接。
+
+1. 打开 DMG，把 `Osclean.app` 拖进「应用程序」
+2. 首次打开若提示「无法验证开发者」：右键点 App → 「打开」，或执行
+   ```bash
+   xattr -cr /Applications/Osclean.app
+   ```
+3. 首次使用微信 / 飞书 / 废纸篓扫描前，在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中勾选 `Osclean.app`，然后**退出并重启 App**
+
+App 为 ad-hoc 签名，未做 Developer ID 签名与公证，因此下载后会触发 Gatekeeper 提示。源码构建方式见[安装](#安装)。
 
 ## 它能做什么
 
