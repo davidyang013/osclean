@@ -671,7 +671,7 @@ func cmdScheduleRun() {
 	var outcomes []struct {
 		ID    string `json:"id"`
 		Name  string `json:"name"`
-		Freed int64 `json:"freed"`
+		Freed int64  `json:"freed"`
 		Error string `json:"error"`
 		Skip  string `json:"skip"`
 	}
