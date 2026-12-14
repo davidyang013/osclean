@@ -242,4 +242,52 @@ struct ScheduleStatus: Decodable {
     let lastRunAt: String?
     let lastFreed: Int64?
     let nextRunAt: String?
+    let stale: Bool?
+}
+
+// MARK: - 清理历史
+
+/// `osclean history --json` 的单条记录。
+struct HistoryEntry: Decodable, Identifiable {
+    let v: Int?
+    let at: String
+    let kind: String
+    let trigger: String
+    let groups: [String]?
+    let targets: Int?
+    let freed: Int64
+    let ok: Bool
+    let error: String?
+    let durationMs: Int64?
+
+    var id: String { "\(at)-\(kind)-\(trigger)-\(freed)-\(targets ?? 0)" }
+    var triggerLabel: String { trigger == "schedule" ? "定时" : "手动" }
+    var kindLabel: String {
+        switch kind {
+        case "clean": return "分组清理"
+        case "logs": return "系统日志"
+        case "im": return "微信 / 飞书"
+        case "dedupe": return "重复文件"
+        default: return kind
+        }
+    }
+    var groupsLabel: String {
+        let g = (groups ?? []).joined(separator: ",")
+        return g.isEmpty ? "—" : g
+    }
+    var shortTime: String { String(at.prefix(16)) }
+}
+
+struct HistorySummary: Decodable {
+    let totalFreed: Int64
+    let runs: Int
+    let okRuns: Int
+    let failedRuns: Int
+    let lastRunAt: String?
+    let since: String?
+}
+
+struct HistoryResponse: Decodable {
+    let summary: HistorySummary
+    let entries: [HistoryEntry]?
 }

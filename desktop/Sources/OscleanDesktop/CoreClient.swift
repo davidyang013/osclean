@@ -374,6 +374,19 @@ final class CoreClient: @unchecked Sendable {
         return result.output
     }
 
+    // MARK: 清理历史
+
+    /// `osclean history --json --limit <n>`。
+    func history(limit: Int = 50) async throws -> HistoryResponse {
+        let result = try await run(["history", "--json", "--limit", String(limit)])
+        if result.status != 0 {
+            throw CoreError.failed(result.output.isEmpty
+                ? "读取清理历史失败（状态码 \(result.status)）。"
+                : result.output)
+        }
+        return try Self.decode(HistoryResponse.self, from: result.stdout)
+    }
+
     // MARK: 工具
 
     private static func decode<T: Decodable>(_ type: T.Type, from text: String) throws -> T {

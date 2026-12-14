@@ -2,7 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var store: AppStore
-    @State private var selection: SidebarItem = .all
+    @State private var selection: SidebarItem = .overview
 
     var body: some View {
         NavigationSplitView {
@@ -27,7 +27,7 @@ struct RootView: View {
                 }
         }
         .task {
-            selection = .all
+            selection = .overview
             store.refreshDisk()
             if store.targets.isEmpty {
                 store.scan()
@@ -70,6 +70,8 @@ struct RootView: View {
     @ViewBuilder
     private var detailView: some View {
         switch selection {
+        case .overview:
+            OverviewView(selection: $selection)
         case .all:
             CleanView(group: nil)
         case .group(let id):
@@ -82,6 +84,10 @@ struct RootView: View {
             DupesView()
         case .analyze:
             AnalyzeView()
+        case .schedule:
+            ScheduleView()
+        case .history:
+            HistoryView()
         case .about:
             AboutView()
         }
@@ -96,6 +102,12 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: $selection) {
+            Section {
+                row(.overview, title: "概览", icon: "rectangle.grid.2x2", bytes: 0, count: 0)
+            } header: {
+                Text("总览")
+            }
+
             Section {
                 row(.all, title: "全部项目", icon: "sparkles", bytes: store.cleanableTotal,
                     count: store.cleanableTargets.count)
@@ -115,6 +127,8 @@ struct SidebarView: View {
             Section {
                 row(.dupes, title: "重复文件", icon: "doc.on.doc", bytes: 0, count: 0)
                 row(.analyze, title: "空间分析", icon: "chart.bar.xaxis", bytes: 0, count: 0)
+                row(.schedule, title: "计划任务", icon: "calendar.badge.clock", bytes: 0, count: 0)
+                row(.history, title: "历史记录", icon: "clock.arrow.circlepath", bytes: 0, count: 0)
             } header: {
                 Text("工具")
             }

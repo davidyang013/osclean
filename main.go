@@ -622,6 +622,9 @@ func cmdScheduleStatus(asJSON bool) {
 	fmt.Println(ui.Rule(56))
 	line := func(k, v string) { fmt.Printf("  %s %s\n", ui.Pad(k, 12), v) }
 	line("状态", st.State)
+	if st.Stale {
+		line("路径", ui.Yellow("已失效（App 可能已移动），请重新安装"))
+	}
 	line("启用", strconv.FormatBool(st.Enabled))
 	line("触发时间", st.Time)
 	if len(st.Groups) > 0 {

@@ -63,6 +63,7 @@ type Status struct {
 	LastRunAt string   `json:"lastRunAt,omitempty"`
 	LastFreed int64    `json:"lastFreed"`
 	NextRunAt string   `json:"nextRunAt,omitempty"`
+	Stale     bool     `json:"stale"`
 }
 
 // 常量：agent 状态。
@@ -314,6 +315,40 @@ func KickStart() error {
 	return exec.Command("launchctl", "kickstart", "-k", launchdJob()).Run()
 }
 
+// ProgramPath 从已安装的 plist 中读出定时任务实际调用的 CLI 路径。
+func ProgramPath() string {
+	data, err := os.ReadFile(PlistPath())
+	if err != nil {
+		return ""
+	}
+	s := string(data)
+	i := strings.Index(s, "<key>ProgramArguments</key>")
+	if i < 0 {
+		return ""
+	}
+	rest := s[i:]
+	j := strings.Index(rest, "<string>")
+	if j < 0 {
+		return ""
+	}
+	rest = rest[j+len("<string>"):]
+	k := strings.Index(rest, "</string>")
+	if k < 0 {
+		return ""
+	}
+	return strings.NewReplacer("&amp;", "&", "&lt;", "<", "&gt;", ">", "&quot;", "\"", "&apos;", "'").Replace(rest[:k])
+}
+
+// IsStale 判断 plist 指向的 CLI 是否已不存在（例如 App 被移动或重装）。
+func IsStale() bool {
+	p := ProgramPath()
+	if p == "" {
+		return false
+	}
+	_, err := os.Stat(p)
+	return err != nil
+}
+
 // GetStatus 汇总 schedule 配置与 launchd 状态。
 func GetStatus() (*Status, error) {
 	c, err := Load()
@@ -330,6 +365,7 @@ func GetStatus() (*Status, error) {
 		LogPath:   LogPath(),
 		LastRunAt: c.LastRunAt,
 		LastFreed: c.LastFreed,
+		Stale:     IsStale(),
 	}
 	if nr := NextRunAt(c.Time); !nr.IsZero() {
 		st.NextRunAt = nr.Format("2006-01-02 15:04")

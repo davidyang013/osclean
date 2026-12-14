@@ -10,10 +10,13 @@ struct CleanGroupInfo: Identifiable, Hashable {
 }
 
 enum SidebarItem: Hashable {
+    case overview
     case all
     case group(String)
     case dupes
     case analyze
+    case schedule
+    case history
     case about
 }
 
@@ -146,6 +149,10 @@ final class AppStore: ObservableObject {
     @Published var isRunningSchedule = false
     @Published var scheduleTime = "03:30"
     @Published var scheduleGroups = ""
+
+    // 清理历史与累计节省
+    @Published var history: HistoryResponse?
+    @Published var isRefreshingHistory = false
 
     // 内部
     private var targetMap: [String: CleanTarget] = [:]
@@ -408,6 +415,7 @@ final class AppStore: ObservableObject {
             showOutcomes = true
             hasAutoSelected = false
             await runScan(resetSelection: true)
+            await refreshHistory()
         } catch {
             if !collected.isEmpty {
                 outcomes = collected
@@ -551,6 +559,25 @@ final class AppStore: ObservableObject {
         }
     }
 
+    // MARK: 清理历史
+
+    func refreshHistory() async {
+        guard !isRefreshingHistory else { return }
+        isRefreshingHistory = true
+        defer { isRefreshingHistory = false }
+        do {
+            history = try await CoreClient.shared.history()
+        } catch {
+            history = nil
+        }
+    }
+
+    func refreshOverview() async {
+        refreshDisk()
+        await refreshHistory()
+        await refreshSchedule()
+    }
+
     // MARK: 定时自动清理
 
     func refreshSchedule() async {
@@ -565,12 +592,12 @@ final class AppStore: ObservableObject {
     }
 
     func installSchedule() async throws {
-        try await CoreClient.shared.scheduleInstall(time: scheduleTime, groups: scheduleGroups)
+        _ = try await CoreClient.shared.scheduleInstall(time: scheduleTime, groups: scheduleGroups)
         await refreshSchedule()
     }
 
     func uninstallSchedule() async throws {
-        try await CoreClient.shared.scheduleUninstall()
+        _ = try await CoreClient.shared.scheduleUninstall()
         schedule = nil
         isRefreshingSchedule = true
         defer { isRefreshingSchedule = false }
@@ -592,6 +619,7 @@ final class AppStore: ObservableObject {
         do {
             _ = try await CoreClient.shared.scheduleRun()
             await refreshSchedule()
+            await refreshHistory()
         } catch {
             present(error)
         }
