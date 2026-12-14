@@ -42,6 +42,7 @@ $ osclean
   - [微信 / 飞书瘦身](#微信--飞书瘦身)
   - [重复文件](#重复文件)
   - [每日定时清理](#每日定时清理)
+  - [执行历史与累计节省](#执行历史与累计节省)
 - [桌面版](#桌面版)
 - [安全模型](#安全模型)
 - [权限与 TCC](#权限与-tcc)
@@ -270,6 +271,20 @@ osclean schedule uninstall                         # 卸载
 桌面版的 `AppStore` / `CoreClient` 已封装 schedule 的读写调用，与 CLI 共用同一份配置；目前请通过命令行设置，图形界面入口待接入。
 
 > 想连「谨慎」级一起自动清，目前仍需手动执行 `osclean clean --all --apply`；「危险」级永远需要显式指定 ID 并输入 `DELETE`。
+
+### 执行历史与累计节省
+
+每次实际清理（`clean --apply`、`logs --apply`、微信 / 飞书清理、重复文件回收）都会追加一条记录到 `~/.osclean/history.jsonl`，包含时间、触发方式、分组、释放量与结果；**不记录具体文件路径**。
+
+```bash
+osclean history              # 汇总 + 最近 50 条
+osclean history --json       # 脚本化输出（summary + entries）
+osclean history --limit 10   # 只看最近 10 条
+```
+
+`summary` 包含 `totalFreed`（累计释放）、`runs`、`okRuns`、`failedRuns`、`lastRunAt`、`since`。定时任务触发的记录 `trigger` 为 `schedule`，手动执行为 `manual`，因此不会重复计数。
+
+> 累计值从启用本版本开始统计；升级前的执行没有记录，不从 `lastFreed` 推算。
 
 ## 桌面版
 

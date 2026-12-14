@@ -19,6 +19,7 @@ import (
 	"osclean/internal/catalog"
 	"osclean/internal/clean"
 	"osclean/internal/dupes"
+	"osclean/internal/history"
 	"osclean/internal/im"
 	"osclean/internal/model"
 	"osclean/internal/scan"
@@ -57,6 +58,8 @@ func main() {
 		cmdDoctor()
 	case "schedule", "sched":
 		cmdSchedule(args[1:])
+	case "history", "hist":
+		cmdHistory(args[1:])
 	case "version", "--version", "-V":
 		fmt.Printf("osclean %s\n", version)
 	case "help", "-h", "--help":
@@ -108,6 +111,7 @@ func cmdScan(args []string) {
 // ───────────────────────────── clean ─────────────────────────────
 
 func cmdClean(args []string) {
+	start := time.Now()
 	fs := flag.NewFlagSet("clean", flag.ExitOnError)
 	apply := fs.Bool("apply", false, "真正执行清理（默认只演练）")
 	dryRun := fs.Bool("dry-run", false, "只演练，不删除（默认行为）")
@@ -149,12 +153,13 @@ func cmdClean(args []string) {
 		}
 		outs := clean.Run(context.Background(), results, clean.Options{Apply: true, Verbose: false, Force: true})
 		printCleanJSON(outs)
+		var freed int64
+		for _, o := range outs {
+			freed += o.Freed
+		}
+		recordCleanup("clean", groups, len(outs), freed, start, outcomeErrors(outs))
 		// 后台 / 定时任务（launchd 触发，环境变量 OSCLEAN_SCHEDULED=1）时回写最近一次执行状态。
 		if os.Getenv("OSCLEAN_SCHEDULED") == "1" {
-			var freed int64
-			for _, o := range outs {
-				freed += o.Freed
-			}
 			_ = schedule.UpdateLastRun(freed)
 		}
 		return
@@ -236,12 +241,14 @@ func cmdClean(args []string) {
 
 	fmt.Println()
 	fmt.Printf("  %s %s\n", ui.Bold("本次释放"), ui.Bold(ui.Green(ui.FormatBytes(freed))))
+	recordCleanup("clean", groups, len(outs), freed, start, outcomeErrors(outs))
 	printDisk()
 }
 
 // ───────────────────────────── logs ─────────────────────────────
 
 func cmdLogs(args []string) {
+	start := time.Now()
 	fs := flag.NewFlagSet("logs", flag.ExitOnError)
 	apply := fs.Bool("apply", false, "执行清理")
 	yes := fs.Bool("y", false, "跳过确认")
@@ -292,6 +299,7 @@ func cmdLogs(args []string) {
 	}
 	fmt.Println()
 	fmt.Printf("  %s %s\n", ui.Bold("本次释放"), ui.Bold(ui.Green(ui.FormatBytes(freed))))
+	recordCleanup("logs", []string{"logs"}, len(outs), freed, start, outcomeErrors(outs))
 	printDisk()
 }
 
@@ -709,6 +717,7 @@ func cmdScheduleRun() {
 // ───────────────────────────── 微信 / 飞书 ─────────────────────────────
 
 func cmdIM(key string, args []string) {
+	start := time.Now()
 	fs := flag.NewFlagSet("im", flag.ExitOnError)
 	cleanCache := fs.Bool("clean-cache", false, "清理缓存与日志（安全）")
 	cleanMedia := fs.Bool("clean-media", false, "清理图片/视频/表情缓存（谨慎）")
@@ -812,6 +821,7 @@ func cmdIM(key string, args []string) {
 						}
 						fmt.Printf("  %s %s\n", ui.Red("✗"), e)
 					}
+					recordCleanup("dedupe", []string{key}, res.Linked, res.Freed, start, strings.Join(res.Errors, "；"))
 				} else {
 					fmt.Println("已取消。")
 				}
@@ -859,6 +869,11 @@ func cmdIM(key string, args []string) {
 					fmt.Printf("\n  %s 删除%s，回收 %s\n", ui.Green("✓"),
 						strings.Join(labels, " + "), ui.Bold(ui.Green(ui.FormatBytes(freed))))
 				}
+				errText := ""
+				if err != nil {
+					errText = err.Error()
+				}
+				recordCleanup("im", []string{key}, len(kinds), freed, start, errText)
 			}
 		}
 
@@ -908,6 +923,7 @@ func cmdIM(key string, args []string) {
 		}
 		if err != nil {
 			fmt.Printf("  %s %s\n", ui.Red("✗"), ui.Red(err.Error()))
+			recordCleanup("im", []string{key}, len(cats), 0, start, err.Error())
 			continue
 		}
 
@@ -919,6 +935,7 @@ func cmdIM(key string, args []string) {
 		fmt.Println()
 		fmt.Printf("  %s %s\n", ui.Green("✓ 已释放"), ui.Bold(ui.Green(ui.FormatBytes(freed))))
 		fmt.Println(ui.Dim("  应用下次启动会自动重建缓存。"))
+		recordCleanup("im", []string{key}, len(cats), freed, start, "")
 	}
 }
 
@@ -1078,6 +1095,7 @@ func printIMReport(a *im.App, rep *im.Report) {
 // ───────────────────────────── 重复文件 ─────────────────────────────
 
 func cmdDupes(args []string) {
+	start := time.Now()
 	fs := flag.NewFlagSet("dupes", flag.ExitOnError)
 	minSize := fs.String("min-size", "64K", "最小文件大小，小于该值不比对")
 	top := fs.Int("top", 10, "显示前 N 组")
@@ -1147,6 +1165,7 @@ func cmdDupes(args []string) {
 		}
 		fmt.Printf("  %s %s\n", ui.Red("✗"), e)
 	}
+	recordCleanup("dedupe", nil, res.Linked, res.Freed, start, strings.Join(res.Errors, "；"))
 }
 
 func printDupesReport(rep *dupes.Report, top int) {
@@ -1540,6 +1559,38 @@ func streamScan(targets []*model.Target) {
 	})
 }
 
+// recordCleanup 把一次实际清理写入历史。写入失败只提示，不改变清理结果。
+func recordCleanup(kind string, groups []string, targets int, freed int64, start time.Time, errText string) {
+	trigger := "manual"
+	if os.Getenv("OSCLEAN_SCHEDULED") == "1" {
+		trigger = "schedule"
+	}
+	e := history.Entry{
+		At:         time.Now().Format(time.RFC3339),
+		Kind:       kind,
+		Trigger:    trigger,
+		Groups:     groups,
+		Targets:    targets,
+		Freed:      freed,
+		OK:         errText == "",
+		Error:      errText,
+		DurationMs: time.Since(start).Milliseconds(),
+	}
+	if err := history.Record(e); err != nil {
+		fmt.Fprintf(os.Stderr, "%s 写入清理历史失败：%v\n", ui.Dim("·"), err)
+	}
+}
+
+func outcomeErrors(outs []*clean.Outcome) string {
+	var msgs []string
+	for _, o := range outs {
+		if o.Err != nil {
+			msgs = append(msgs, o.Err.Error())
+		}
+	}
+	return strings.Join(msgs, "；")
+}
+
 func printCleanJSON(outs []*clean.Outcome) {
 	type jsItem struct {
 		ID    string `json:"id"`
@@ -1750,6 +1801,63 @@ func confirmDanger() bool {
 	return strings.TrimSpace(sc.Text()) == "DELETE"
 }
 
+func cmdHistory(args []string) {
+	fs := flag.NewFlagSet("history", flag.ExitOnError)
+	asJSON := fs.Bool("json", false, "以 JSON 输出")
+	limit := fs.Int("limit", 50, "最多显示多少条记录（0 表示全部）")
+	fs.Usage = usage
+	_ = fs.Parse(args)
+
+	entries, err := history.Load()
+	if err != nil {
+		fail(err.Error())
+	}
+	summary := history.Summarize(entries)
+	recent := history.Recent(entries, *limit)
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(map[string]any{"summary": summary, "entries": recent})
+		return
+	}
+
+	fmt.Println()
+	fmt.Println(ui.Bold("清理历史"))
+	if len(entries) == 0 {
+		fmt.Println(ui.Dim("  还没有清理记录。完成第一次清理后，这里会显示累计节省的空间。"))
+		return
+	}
+	fmt.Printf("  累计释放 %s · %d 次执行（%d 成功 / %d 失败）\n",
+		ui.Bold(ui.Green(ui.FormatBytes(summary.TotalFreed))), summary.Runs, summary.OKRuns, summary.FailedRuns)
+	if summary.Since != "" {
+		fmt.Println(ui.Dim("  自 " + summary.Since + " 开始记录"))
+	}
+	fmt.Println()
+	for _, e := range recent {
+		mark := ui.Green("✓")
+		if !e.OK {
+			mark = ui.Red("✗")
+		}
+		trigger := "手动"
+		if e.Trigger == "schedule" {
+			trigger = "定时"
+		}
+		groups := strings.Join(e.Groups, ",")
+		if groups == "" {
+			groups = "-"
+		}
+		at := e.At
+		if len(at) > 16 {
+			at = at[:16]
+		}
+		fmt.Printf("  %s %s  %-4s %-8s %-16s %s\n",
+			mark, at, trigger, e.Kind, groups, ui.Green(ui.FormatBytes(e.Freed)))
+		if e.Error != "" {
+			fmt.Println(ui.Red("      " + e.Error))
+		}
+	}
+}
+
 func usage() {
 	fmt.Print(`
 osclean — macOS 磁盘空间优化工具
@@ -1767,6 +1875,7 @@ osclean — macOS 磁盘空间优化工具
   osclean schedule install    安装 / 卸载每日定时清理任务
   osclean schedule status     查看定时任务状态
   osclean schedule run        立即执行一次定时清理
+  osclean history             查看清理历史与累计节省
 
 分组:
   logs      系统日志（统一日志、诊断数据、崩溃报告）
