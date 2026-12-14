@@ -4,6 +4,7 @@
 .build/
 .swiftpm/
 desktop/.build/
+desktop/.build-x86_64/
 desktop/.swiftpm/
 desktop/build/
 *.dmg

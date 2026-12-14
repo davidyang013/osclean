@@ -11,12 +11,17 @@ APP_NAME="Osclean"
 
 mkdir -p "$BUILD"
 
-echo "==> 构建 Go 后端"
-(cd "$ROOT" && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$BUILD/osclean-backend" .)
+echo "==> 构建 Go 后端（arm64 + amd64 → universal）"
+(cd "$ROOT" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "$BUILD/osclean-arm64" .)
+(cd "$ROOT" && CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "$BUILD/osclean-amd64" .)
+lipo -create -output "$BUILD/osclean-backend" "$BUILD/osclean-arm64" "$BUILD/osclean-amd64"
 
-echo "==> 构建 SwiftUI 前端"
-BIN_PATH="$(swift build -c release --package-path "$DESKTOP" --show-bin-path)"
-swift build -c release --package-path "$DESKTOP"
+echo "==> 构建 SwiftUI 前端（arm64 + x86_64 → universal）"
+ARM_BIN="$(swift build -c release --package-path "$DESKTOP" --triple arm64-apple-macosx14.0 --show-bin-path)"
+swift build -c release --package-path "$DESKTOP" --triple arm64-apple-macosx14.0
+X86_BIN="$(swift build -c release --package-path "$DESKTOP" --triple x86_64-apple-macosx14.0 --scratch-path "$DESKTOP/.build-x86_64" --show-bin-path)"
+swift build -c release --package-path "$DESKTOP" --triple x86_64-apple-macosx14.0 --scratch-path "$DESKTOP/.build-x86_64"
+lipo -create -output "$BUILD/OscleanDesktop" "$ARM_BIN/OscleanDesktop" "$X86_BIN/OscleanDesktop"
 
 echo "==> 生成图标"
 ICONSET="$BUILD/AppIcon.iconset"
@@ -43,7 +48,7 @@ iconutil -c icns "$ICONSET" -o "$BUILD/AppIcon.icns"
 echo "==> 组装 $APP_NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_PATH/OscleanDesktop" "$APP/Contents/MacOS/$APP_NAME"
+cp "$BUILD/OscleanDesktop" "$APP/Contents/MacOS/$APP_NAME"
 cp "$BUILD/osclean-backend" "$APP/Contents/Resources/osclean"
 chmod +x "$APP/Contents/MacOS/$APP_NAME" "$APP/Contents/Resources/osclean"
 cp "$BUILD/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"

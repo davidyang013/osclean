@@ -54,7 +54,7 @@ $ osclean
 
 **[下载 Osclean-0.1.0.dmg](https://github.com/davidyang013/osclean/releases/latest/download/Osclean-0.1.0.dmg)** · [查看所有版本](https://github.com/davidyang013/osclean/releases)
 
-> 当前包为 **Apple Silicon（arm64）**，要求 macOS 14+。Universal（Intel + Apple Silicon）版本正在构建，完成后会替换同一链接。
+> DMG 为 **Universal** 版本（x86_64 + arm64），一个包同时支持 Intel 与 Apple Silicon，要求 macOS 14+。
 
 1. 打开 DMG，把 `Osclean.app` 拖进「应用程序」
 2. 首次打开若提示「无法验证开发者」：右键点 App → 「打开」，或执行

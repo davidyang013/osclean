@@ -10,7 +10,7 @@
 
 ## 构建
 
-要求：macOS 14+、Xcode（含 Swift 工具链）、Go 1.22+。
+要求：macOS 14+、Xcode（含 Swift 工具链）、Go 1.22+。默认产出 **Universal** 二进制（x86_64 + arm64），一个 App 同时支持 Intel 与 Apple Silicon。
 
 ```bash
 # 在项目根目录（git clone 后）
@@ -32,8 +32,8 @@ desktop/build/Osclean.app
 
 构建脚本会依次：
 
-1. 用 `go build` 生成 `desktop/build/osclean-backend`
-2. 用 `swift build -c release` 编译 SwiftUI（SwiftPM target `OscleanDesktop`）
+1. 用 `go build` 分别编译 arm64 / amd64，再 `lipo -create` 合成 `desktop/build/osclean-backend`
+2. 用 `swift build -c release --triple` 分别编译 arm64 / x86_64，再 `lipo -create` 合成 SwiftUI 可执行文件
 3. 生成 `AppIcon.icns`
 4. 把 CLI 复制到 `Osclean.app/Contents/Resources/osclean`
 5. 用 ad-hoc 签名（`codesign --sign -`）
